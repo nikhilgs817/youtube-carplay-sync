@@ -39,6 +39,7 @@ namespace YouTubeMp3.Setup
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length > 0 && args[0] == "--uninstall") { StartUninstall(); return; }
+            if (args.Length > 0 && args[0] == "--quiet") { Environment.ExitCode = QuietInstall(); return; }
             int pid;
             if (args.Length == 2 && args[0] == "--finish-uninstall" && Int32.TryParse(args[1], out pid))
             {
@@ -98,6 +99,25 @@ namespace YouTubeMp3.Setup
             AcceptButton = install;
             FormClosing += delegate(object _, FormClosingEventArgs e) { e.Cancel = busy; };
             install.Click += async delegate { if (installed) Close(); else await RunInstall(); };
+        }
+
+        // --quiet (used by Install Hub): install or update with no window. The desktop shortcut is added on a first
+        // install and kept on an update only if it is there already; the audio tools are left to the app, which offers
+        // them on its first screen; the app is not opened. Exit code 0 on success, 1 with the reason on stderr.
+        private static int QuietInstall()
+        {
+            try
+            {
+                bool addDesktop = !File.Exists(AppPath) || File.Exists(Desktop);
+                Exclusive(() => Install(addDesktop));
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                if (ex is OutOfMemoryException) throw;
+                Console.Error.WriteLine(ex.Message);
+                return 1;
+            }
         }
 
         private async Task RunInstall()
