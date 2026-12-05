@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 1,
+  "apps": [
+    {
+      "id": "youtube-carplay-sync",
+      "name": "YouTube CarPlay Sync",
+      "kind": "source-build",
+      "asset": "youtube-carplay-sync-{version}-source.zip",
+      "checksums": "SHA256SUMS.txt",
+      "appDir": "%LOCALAPPDATA%\\Programs\\YouTube MP3",
+      "stop": { "processes": [{ "name": "YouTube-MP3.exe", "pathUnder": "{appDir}" }] },
+      "firstInstall": { "run": "hub-install.cmd", "admin": false, "interactive": false, "timeoutSec": 600 },
+      "update": { "run": "hub-install.cmd", "admin": false, "interactive": false, "timeoutSec": 600 },
+      "uninstall": { "registry": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\YouTubeMP3\\UninstallString", "interactive": true, "timeoutSec": 600 },
+      "start": { "exe": "{appDir}\\YouTube-MP3.exe", "onlyIfWasRunning": true },
+      "health": { "file": "{appDir}\\YouTube-MP3.exe", "registryVersion": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\YouTubeMP3\\DisplayVersion" }
+    }
+  ]
+}
