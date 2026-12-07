@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Install Hub.** `YouTube-CarPlay-Sync-Setup.exe --quiet` installs or updates with no window, and `hub-install.cmd` builds the app on your PC and runs it. A `vX.Y.Z` tag publishes the source zip and the installer as a GitHub release.
+- **Install Hub command center.** `installhub.json` also says how to start the app and how to uninstall it (Windows' own uninstall entry), so Install Hub can start, stop and uninstall it.
+
 ## 1.4.0
 
 ### Added
