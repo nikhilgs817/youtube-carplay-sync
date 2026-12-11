@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **AI Bridge.** Settings › AI for song details › **AI Bridge on this PC** sends each song to your own [AI Bridge](https://github.com/nikhilgs817/ai-bridge) (`http://127.0.0.1:7070/v1`), which runs it through Claude Code or Codex on your Claude Pro or ChatGPT Plus plan, with your local model as the fallback. No API key or API billing: paste the app token from `aibridge add-app youtube-carplay-sync --copy`. Model `auto` lets the bridge choose; `claude`, `codex` or `local` picks one. Requests show in the bridge's audit log as task `song-info`, and the app explains the bridge's answers (token refused, budget used up, every provider resting).
 - **Install Hub.** `YouTube-CarPlay-Sync-Setup.exe --quiet` installs or updates with no window, and `hub-install.cmd` builds the app on your PC and runs it. A `vX.Y.Z` tag publishes the source zip and the installer as a GitHub release.
 - **Install Hub command center.** `installhub.json` also says how to start the app and how to uninstall it (Windows' own uninstall entry), so Install Hub can start, stop and uninstall it.
 

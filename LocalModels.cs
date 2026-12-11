@@ -198,6 +198,7 @@ namespace YouTubeMp3
 
         public static string DefaultEndpoint(string provider)
         {
+            if (provider == AiProviders.Bridge) return "http://127.0.0.1:7070/v1";
             return provider == Vllm ? "http://127.0.0.1:8000/v1" : "http://127.0.0.1:11434";
         }
 

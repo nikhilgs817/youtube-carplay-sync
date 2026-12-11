@@ -64,6 +64,8 @@ namespace YouTubeMp3
                 Step("No AI", RuleTagger.LowAccuracy + ". Built-in rules read the script of the title, words like bhajan or remix, " +
                     "well-known labels and the catalogue's genre. Good for friends without a model; check the tags before sending."),
                 Step("Local: Ollama or vLLM", "A model on this PC or your own server. Free and private. Suggested: qwen3:30b-a3b or gemma3:27b."),
+                Step("AI Bridge", "Your AI Bridge on this PC runs each song through Claude Code or Codex on your own plans, local model as fallback. " +
+                    "Paste the app token from aibridge add-app youtube-carplay-sync --copy. Model auto lets the bridge choose."),
                 Step("Claude", "Anthropic API key. Models: claude-opus-5-5 (most accurate), claude-sonnet-5-5, claude-haiku-5-5 (cheapest)."),
                 Step("ChatGPT", "OpenAI API key (billed separately from a ChatGPT subscription). Select Test & load models for the list."),
                 Step("Gemini", "Google AI Studio API key. gemini-3.5-flash is quick and cheap; Google has a free tier."),

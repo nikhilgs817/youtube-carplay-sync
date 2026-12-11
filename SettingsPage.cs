@@ -247,6 +247,7 @@ namespace YouTubeMp3
                 if (p == AiProviders.None) return;
                 x.SetModel(p, m);
                 if (AiProviders.IsLocal(p)) { x.SetEndpoint(p, e); x.Provider = p; x.Endpoint = e; x.Model = m; }
+                else if (p == AiProviders.Bridge) x.SetEndpoint(p, e);
             });
         }
 
@@ -257,7 +258,8 @@ namespace YouTubeMp3
             string p = Chosen;
             shownProvider = p;
             bool none = p == AiProviders.None, local = AiProviders.IsLocal(p), cloud = AiProviders.IsCloud(p);
-            endpoint.Text = local ? prefs.EndpointFor(p) : "";
+            bool bridge = p == AiProviders.Bridge;
+            endpoint.Text = local || bridge ? prefs.EndpointFor(p) : "";
             apiKey.Text = cloud || p == AiProviders.Vllm ? prefs.GetKey(p) : "";
             model.Items.Clear();
             model.Items.AddRange(AiProviders.SuggestedModels(p));
@@ -266,16 +268,19 @@ namespace YouTubeMp3
             loading = false;
             if (cloud && saved.Length == 0 && model.Text.Length > 0) SaveAi();
 
-            endpointLabel.Visible = endpointRow.Visible = local;
+            endpointLabel.Visible = endpointRow.Visible = local || bridge;
             keyLabel.Visible = keyRow.Visible = keyHelp.Visible = cloud || p == AiProviders.Vllm;
             // Numbered as the three steps: how to connect, what that needs, the model.
-            endpointLabel.Text = "2 · Server address".ToUpperInvariant();
-            keyLabel.Text = (p == AiProviders.Vllm ? "API key (optional)" : "2 · " + p + " API key").ToUpperInvariant();
-            apiKey.AccessibleName = p == AiProviders.Vllm ? "vLLM API key (optional)" : p + " API key";
+            endpointLabel.Text = (bridge ? "2 · AI Bridge address" : "2 · Server address").ToUpperInvariant();
+            keyLabel.Text = (p == AiProviders.Vllm ? "API key (optional)" : bridge ? "AI Bridge app token" : "2 · " + p + " API key").ToUpperInvariant();
+            apiKey.AccessibleName = p == AiProviders.Vllm ? "vLLM API key (optional)" : bridge ? "AI Bridge app token" : p + " API key";
             modelLabel.Text = "3 · Model".ToUpperInvariant();
             keyHelp.Text = AiProviders.KeyHelp(p);
             modelLabel.Visible = modelRow.Visible = aiStatus.Visible = timeoutLabel.Visible = timeout.Visible = !none;
-            if (cloud)
+            if (bridge)
+                aiNote.Text = "AI Bridge runs on this PC and sends each song through Claude Code or Codex on your own plans, with your local model as " +
+                    "the fallback. Model: auto lets the bridge choose; claude, codex or local picks one. Each song is one request in the bridge's audit log.";
+            else if (cloud)
                 aiNote.Text = "For each song, " + p + " gets only its YouTube title, channel, a short part of the description and the catalogue " +
                     "matches. No audio, files or anything else from this PC. Each song is one small request on your " + p + " account." +
                     (p == AiProviders.Claude ? " Claude Opus and Sonnet retry a declined answer on a fallback model automatically." : "");
@@ -293,8 +298,10 @@ namespace YouTubeMp3
             if (!AiProviders.IsCloud(shownProvider)) return;
             bool set = apiKey.Text.Trim().Length > 0;
             aiStatus.ForeColor = set ? Theme.Pass : Theme.Warn;
-            aiStatus.Text = set ? "Key saved, encrypted for your Windows account. Select Test & load models to check it."
-                : "Paste your " + shownProvider + " API key to use it.";
+            bool bridge = shownProvider == AiProviders.Bridge;
+            aiStatus.Text = set ? (bridge ? "Token saved, encrypted for your Windows account. Select Test & load models to check the bridge."
+                    : "Key saved, encrypted for your Windows account. Select Test & load models to check it.")
+                : bridge ? "Paste the app token from AI Bridge's add-app command to use it." : "Paste your " + shownProvider + " API key to use it.";
         }
 
         private void ShowPlaylistNote()
@@ -520,7 +527,7 @@ namespace YouTubeMp3
             try
             {
                 using (ISongModel client = AiProviders.IsLocal(p) ? (ISongModel)new LocalModels(p, endpoint.Text, apiKey.Text)
-                    : new CloudModels(p, apiKey.Text))
+                    : new CloudModels(p, apiKey.Text, p == AiProviders.Bridge ? endpoint.Text : null))
                 using (var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
                 {
                     var names = await client.ListAsync(cancel.Token);
@@ -531,6 +538,7 @@ namespace YouTubeMp3
                     SaveAi();
                     aiStatus.ForeColor = names.Length == 0 ? Theme.Warn : Theme.Pass;
                     aiStatus.Text = names.Length == 0 ? (AiProviders.IsLocal(p) ? "Connected, but no models are installed on this server."
+                        : p == AiProviders.Bridge ? "Connected, but this app isn't allowed any provider. Check the bridge console under Apps."
                         : "Connected, but this key can't use any text models.") :
                         "Connected · " + names.Length + " model" + (names.Length == 1 ? "" : "s") + " available.";
                 }
