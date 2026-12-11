@@ -25,7 +25,7 @@ No Python, NuGet or command line is needed. Running a newer installer updates th
 | **Default playlist** | Pick one playlist in Settings (for example `CarPlay`). Every song goes there unless you choose another. |
 | **Playlist in Review tags** | Set one playlist for every song at the top, or change it per song in the **Playlist** column. |
 | **The "i" page** | **i** on the main screen and in Settings (or **F1**) explains every feature, the playlist setup, the AI choices and every send problem. |
-| **Any AI, or none** | No AI, Ollama, vLLM, **Claude**, **ChatGPT**, **Gemini** or **Grok**, set up in three steps. Keys are encrypted for your Windows account. |
+| **Any AI, or none** | No AI, Ollama, vLLM, **AI Bridge**, **Claude**, **ChatGPT**, **Gemini** or **Grok**, set up in three steps. Keys are encrypted for your Windows account. |
 | **Works without a model** | Built-in rules read the title's script, words like *bhajan* or *remix*, known labels and the catalogue's genre. Songs say **Without a model, accuracy is low**. |
 | **Says why a song is stuck** | Apple Devices syncing, iTunes open, Apple Music closed or behind a hidden window, antivirus or OneDrive holding the file, Windows blocking the folder, a full disk: the screen names the cause and the fix. |
 | **YouTube red** | `#FF0000` on buttons, the running step and the vinyl label. |
@@ -85,6 +85,7 @@ Settings › **AI for song details**, in three numbered steps:
 | **ChatGPT** | Key from platform.openai.com › API keys | `gpt-5.5`, `gpt-5.4`, `gpt-5.4-mini` | Billed separately from a ChatGPT subscription. |
 | **Gemini** | Key from aistudio.google.com › Get API key | `gemini-3.5-flash`, `gemini-3.1-flash-lite`, `gemini-2.5-pro` | Google's free tier covers light use. |
 | **Grok** | Key from console.x.ai › API keys | `grok-4.7`, `grok-4.3` | |
+| **AI Bridge** | [AI Bridge](https://github.com/nikhilgs817/ai-bridge) running on this PC, default `http://127.0.0.1:7070/v1`, plus an app token from `aibridge add-app youtube-carplay-sync --copy` | `auto`, `claude`, `codex`, `local` | Uses your Claude Pro or ChatGPT Plus plan through Claude Code or Codex. No API billing. |
 
 Cloud usage is billed to your own account with that service. **Wait for an answer up to** sets how long the app waits per song (60, 120 or 300 seconds). If the AI fails for a song, the built-in rules fill in the language and genre so nothing is left blank.
 

@@ -201,6 +201,21 @@ static class FeatureTests
               gemini.Requests[0].Headers.GetValues("x-goog-api-key").Single() == "sk-test-123", "Gemini: endpoint and key header");
         Check(Convert.ToString(result["genre"]) == "Romantic" && gemini.Bodies[0].Contains("match (integer)"), "Gemini: JSON mode with the fields named");
 
+        var bridge = new FakeApi { Answer = openai.Answer };
+        using (var client = new CloudModels(AiProviders.Bridge, "ab-token-1", "http://127.0.0.1:7070", bridge) { ClassifyTimeout = 20 })
+            result = client.AskJsonAsync("auto", "Identify the song.", new { title = "Kesariya" }, Schema, CancellationToken.None).Result;
+        body = Json(bridge.Bodies[0]);
+        Check(bridge.Requests[0].RequestUri.ToString() == "http://127.0.0.1:7070/v1/chat/completions" &&
+              bridge.Requests[0].Headers.Authorization.ToString() == "Bearer ab-token-1" &&
+              bridge.Requests[0].Headers.GetValues("X-Bridge-Task").Single() == "song-info", "AI Bridge: /v1 added to the address, app token, task header");
+        Check(Convert.ToString(body["model"]) == "auto" && Convert.ToString(((IDictionary<string, object>)body["response_format"])["type"]) == "json_schema" &&
+              Convert.ToString(result["language"]) == "Hindi", "AI Bridge: OpenAI shape with the JSON schema, answer parsed");
+        var resting = new FakeApi { Answer = (r, b2) => Tuple.Create((HttpStatusCode)503, "{\"error\":{\"message\":\"all providers resting\"}}") };
+        Check(Throws(() => { using (var c = new CloudModels(AiProviders.Bridge, "ab-token-1", null, resting) { ClassifyTimeout = 20 })
+            c.AskJsonAsync("auto", "x", new { title = "x" }, Schema, CancellationToken.None).Wait(); }, "resting"), "AI Bridge: 503 explained as providers resting");
+        Check(resting.Requests[0].RequestUri.ToString().StartsWith("http://127.0.0.1:7070/v1/", StringComparison.Ordinal), "AI Bridge: default address");
+        Check(Throws(() => new CloudModels(AiProviders.Bridge, " ", null), "app token"), "AI Bridge: no token asks for the app token");
+
         var denied = new FakeApi { Answer = (r, b) => Tuple.Create(HttpStatusCode.Unauthorized, "{\"error\":{\"message\":\"invalid key sk-test-123\"}}") };
         string message = "";
         try { Ask(AiProviders.ChatGpt, "gpt-5.5", denied); }

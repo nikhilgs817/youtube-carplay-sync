@@ -30,8 +30,9 @@ namespace YouTubeMp3
         internal const string ChatGpt = "ChatGPT";
         internal const string Gemini = "Gemini";
         internal const string Grok = "Grok";
+        internal const string Bridge = "AI Bridge";
 
-        internal static readonly string[] All = { None, Ollama, Vllm, Claude, ChatGpt, Gemini, Grok };
+        internal static readonly string[] All = { None, Ollama, Vllm, Bridge, Claude, ChatGpt, Gemini, Grok };
 
         internal static string Label(string provider)
         {
@@ -43,12 +44,15 @@ namespace YouTubeMp3
                 case ChatGpt: return "ChatGPT (OpenAI API key)";
                 case Gemini: return "Gemini (Google AI Studio API key)";
                 case Grok: return "Grok (xAI API key)";
+                case Bridge: return "AI Bridge on this PC (your Claude and ChatGPT plans)";
                 default: return "No AI: built-in rules (lower accuracy)";
             }
         }
 
         internal static bool IsLocal(string provider) { return provider == Ollama || provider == Vllm; }
-        internal static bool IsCloud(string provider) { return provider == Claude || provider == ChatGpt || provider == Gemini || provider == Grok; }
+        // Needs a key or token. AI Bridge is on this PC, but it takes an app token like the cloud services take a key.
+        internal static bool IsCloud(string provider) { return provider == Claude || provider == ChatGpt || provider == Gemini || provider == Grok || provider == Bridge; }
+        internal static bool HasAddress(string provider) { return IsLocal(provider) || provider == Bridge; }
 
         // Where to get a key, said in words the person can follow; the app opens no links.
         internal static string KeyHelp(string provider)
@@ -60,6 +64,8 @@ namespace YouTubeMp3
                 case Gemini: return "Create a key at aistudio.google.com › Get API key. Google's free tier covers light use.";
                 case Grok: return "Create a key at console.x.ai › API keys. Usage is billed to your xAI account.";
                 case Vllm: return "Optional. Only if your server asks for one.";
+                case Bridge: return "In the AI Bridge folder run: .venv\\Scripts\\python -m aibridge add-app youtube-carplay-sync --copy, then paste the token here. " +
+                    "Songs then use your Claude Pro or ChatGPT Plus plan through Claude Code or Codex, with your local model as the fallback. No API billing.";
                 default: return "";
             }
         }
@@ -74,6 +80,7 @@ namespace YouTubeMp3
                 case Gemini: return new[] { "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-pro" };
                 case Grok: return new[] { "grok-4.7", "grok-4.3" };
                 case Ollama: return new[] { "qwen3:30b-a3b", "gemma3:27b" };
+                case Bridge: return new[] { "auto", "claude", "codex", "local" };
                 default: return new string[0];
             }
         }
@@ -90,6 +97,9 @@ namespace YouTubeMp3
             }
             string key = prefs.GetKey(provider);
             if (key.Length == 0) return null;
+            if (provider == Bridge)
+                // The bridge queues requests behind your other apps and Claude Code can take a while: allow up to 11 minutes.
+                return new CloudModels(provider, key, prefs.EndpointFor(provider)) { ClassifyTimeout = Math.Max(prefs.Timeout, 660) };
             return new CloudModels(provider, key) { ClassifyTimeout = prefs.Timeout };
         }
     }
@@ -102,14 +112,25 @@ namespace YouTubeMp3
         private readonly HttpClient http;
         private readonly string provider;
         private readonly string key;
+        private readonly string bridgeBase;
         public int ClassifyTimeout { get; set; }
 
-        internal CloudModels(string provider, string apiKey, HttpMessageHandler handler = null)
+        internal CloudModels(string provider, string apiKey, HttpMessageHandler handler = null) : this(provider, apiKey, null, handler) { }
+
+        // address: AI Bridge's base URL (http://127.0.0.1:7070/v1); ignored for the cloud services.
+        internal CloudModels(string provider, string apiKey, string address, HttpMessageHandler handler = null)
         {
             if (!AiProviders.IsCloud(provider)) throw new ArgumentException("Not a cloud provider: " + provider);
-            if (String.IsNullOrWhiteSpace(apiKey)) throw new ArgumentException("Add your " + provider + " API key in Settings.");
+            if (String.IsNullOrWhiteSpace(apiKey))
+                throw new ArgumentException(provider == AiProviders.Bridge ? "Paste your AI Bridge app token in Settings." : "Add your " + provider + " API key in Settings.");
             this.provider = provider;
             key = apiKey.Trim();
+            if (provider == AiProviders.Bridge)
+            {
+                string a = String.IsNullOrWhiteSpace(address) ? LocalModels.DefaultEndpoint(provider) : address.Trim();
+                if (!a.EndsWith("/v1", StringComparison.OrdinalIgnoreCase) && !a.EndsWith("/v1/", StringComparison.OrdinalIgnoreCase)) a = a.TrimEnd('/') + "/v1";
+                bridgeBase = a.TrimEnd('/') + "/";
+            }
             ClassifyTimeout = 120;
             try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; }
             catch (NotSupportedException) { }
@@ -127,6 +148,7 @@ namespace YouTubeMp3
                     case AiProviders.Claude: return "https://api.anthropic.com/v1/";
                     case AiProviders.ChatGpt: return "https://api.openai.com/v1/";
                     case AiProviders.Gemini: return "https://generativelanguage.googleapis.com/v1beta/";
+                    case AiProviders.Bridge: return bridgeBase;
                     default: return "https://api.x.ai/v1/";
                 }
             }
@@ -143,6 +165,7 @@ namespace YouTubeMp3
             }
             else if (provider == AiProviders.Gemini) request.Headers.Add("x-goog-api-key", key);
             else request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+            if (provider == AiProviders.Bridge) request.Headers.Add("X-Bridge-Task", "song-info");
             if (payload != null) request.Content = new StringContent(json.Serialize(payload), Encoding.UTF8, "application/json");
             return request;
         }
@@ -337,7 +360,9 @@ namespace YouTubeMp3
                     }
                     catch (HttpRequestException ex)
                     {
-                        throw new InvalidOperationException("Couldn't reach " + provider + ". Check your internet connection.", ex);
+                        throw new InvalidOperationException(provider == AiProviders.Bridge
+                            ? "Couldn't reach AI Bridge at " + bridgeBase + ". Is it running? Check with bridge-status.bat."
+                            : "Couldn't reach " + provider + ". Check your internet connection.", ex);
                     }
                     using (response)
                     {
@@ -359,6 +384,17 @@ namespace YouTubeMp3
         private string Explain(int code, string detail)
         {
             string why;
+            if (provider == AiProviders.Bridge)
+            {
+                if (code == 401) why = "AI Bridge refused the app token. Paste a new one from add-app in Settings";
+                else if (code == 403) why = "AI Bridge doesn't let this app use that provider. Pick auto, or allow it in the bridge console under Apps";
+                else if (code == 429) why = "AI Bridge: a budget is used up or the queue is full. Wait, or raise the budget in the bridge console";
+                else if (code == 503) why = "AI Bridge: every allowed provider is resting or turned off. See the bridge console's Live page";
+                else if (code == 502) why = "AI Bridge: the provider failed to answer. Try again";
+                else if (code == 422 || code == 400) why = "AI Bridge refused the request";
+                else why = "AI Bridge answered HTTP " + code.ToString(CultureInfo.InvariantCulture);
+                return why + (String.IsNullOrEmpty(detail) ? "." : ": " + detail);
+            }
             if (code == 401 || code == 403) why = provider + " refused the API key. Check it in Settings";
             else if (code == 404) why = provider + " doesn't know that model. Select Test & load models and pick one from the list";
             else if (code == 402) why = provider + " says the account has no credit left";
